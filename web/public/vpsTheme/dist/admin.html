@@ -1271,7 +1271,7 @@
         if (!session) {
           document.getElementById("sidebar").style.display = "none";
           document.getElementById("main").innerHTML =
-            '<div class="card empty-state" style="max-width:400px;margin:80px auto"><h2 style="margin-bottom:20px;text-align:center">Monitor Admin</h2><form id="loginForm"><input name="user" placeholder="用户名" class="mb-3" autofocus required><input name="pass" type="password" placeholder="密码" class="mb-3" required><button class="btn btn-primary w-full" id="loginBtn">登录</button><button type="button" class="btn btn-outline w-full mt-2" onclick="loginWithPasskey()">使用 Passkey 登录</button><div id="loginErr" style="color:var(--red);margin-top:10px;font-size:12px"></div></form></div>';
+            '<div class="card empty-state" style="max-width:400px;margin:80px auto"><h2 style="margin-bottom:20px;text-align:center">Monitor Admin</h2><form id="loginForm"><input name="user" placeholder="用户名" class="mb-3" autofocus required><input name="pass" type="password" placeholder="密码" class="mb-3" required><button class="btn btn-primary w-full" id="loginBtn">登录</button><div id="loginErr" style="color:var(--red);margin-top:10px;font-size:12px"></div></form></div>';
           document.getElementById("loginForm").onsubmit = async function (e) {
             e.preventDefault();
             var f = new FormData(e.target);
@@ -1330,6 +1330,7 @@
               break;
             case "settings":
               m.innerHTML = await settingsPage();
+              loadPasskeyList();
               break;
             case "theme":
               m.innerHTML = await themePage();
@@ -1468,91 +1469,54 @@
         h += "</tbody></table></div>";
         return h;
       }
-function b64uToBuf(s) {
-        var b64 = s.replace(/-/g, "+").replace(/_/g, "/");
-        while (b64.length % 4) b64 += "=";
-        var bin = atob(b64), arr = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        return arr.buffer;
+
+      function b64urlToBuf(str) {
+        str = str.replace(/-/g, "+").replace(/_/g, "/");
+        while (str.length % 4) str += "=";
+        var bin = atob(str);
+        var buf = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        return buf.buffer;
       }
-      function bufToB64u(buf) {
-        var arr = new Uint8Array(buf), s = "";
-        for (var i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
-        return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      }
-      async function loginWithPasskey() {
-        var errEl = document.getElementById("loginErr");
-        if (errEl) errEl.textContent = "";
-        if (!window.PublicKeyCredential) {
-          if (errEl) errEl.textContent = "当前浏览器或非 HTTPS 地址不支持 Passkey";
-          return;
-        }
-        try {
-          var br = await fetch("/api/passkey/login/begin", { method: "POST" }).then(function (r) { return r.json(); });
-          if (br.status !== "success") throw new Error(br.message || "初始化失败");
-          var pk = br.data.options.publicKey;
-          pk.challenge = b64uToBuf(pk.challenge);
-          if (pk.allowCredentials) {
-            pk.allowCredentials = pk.allowCredentials.map(function (c) {
-              return Object.assign({}, c, { id: b64uToBuf(c.id) });
-            });
-          }
-          var assertion = await navigator.credentials.get({ publicKey: pk });
-          var payload = {
-            id: assertion.id,
-            rawId: bufToB64u(assertion.rawId),
-            type: assertion.type,
-            response: {
-              authenticatorData: bufToB64u(assertion.response.authenticatorData),
-              clientDataJSON: bufToB64u(assertion.response.clientDataJSON),
-              signature: bufToB64u(assertion.response.signature),
-              userHandle: assertion.response.userHandle ? bufToB64u(assertion.response.userHandle) : null,
-            },
-          };
-          var fr = await fetch("/api/passkey/login/finish?state=" + encodeURIComponent(br.data.state), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }).then(function (r) { return r.json(); });
-          if (fr.status !== "success") throw new Error(fr.message || "验证失败");
-          location.reload();
-        } catch (e) {
-          if (errEl) errEl.textContent = e.message || String(e);
-        }
+      function bufToB64url(buf) {
+        var bytes = new Uint8Array(buf);
+        var str = "";
+        for (var i = 0; i < bytes.byteLength; i++) str += String.fromCharCode(bytes[i]);
+        return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       }
       async function bindPasskey() {
-        if (!window.PublicKeyCredential) return toast("需使用 HTTPS 域名访问才能绑定 Passkey");
-        var name = prompt("给这个 Passkey 起个备注名（如 iPhone / MacBook）：", "My Passkey");
-        if (name === null) return;
         try {
+          if (!window.PublicKeyCredential) throw new Error("当前浏览器不支持 Passkey");
+          var name = prompt("给这个 Passkey 起个名字（例如：Bitwarden / Windows Hello）", "Passkey");
+          if (name === null) return;
           var br = await fetch("/api/admin/passkey/register/begin", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: name }),
+            credentials: "include",
           }).then(function (r) { return r.json(); });
-          if (br.status !== "success") throw new Error(br.message || "初始化失败");
-          var pk = br.data.options.publicKey;
-          pk.challenge = b64uToBuf(pk.challenge);
-          pk.user.id = b64uToBuf(pk.user.id);
+          if (br.status !== "success") throw new Error(br.message || "获取注册参数失败");
+          var pk = br.data.publicKey;
+          pk.challenge = b64urlToBuf(pk.challenge);
+          pk.user.id = b64urlToBuf(pk.user.id);
           if (pk.excludeCredentials) {
             pk.excludeCredentials = pk.excludeCredentials.map(function (c) {
-              return Object.assign({}, c, { id: b64uToBuf(c.id) });
+              return Object.assign({}, c, { id: b64urlToBuf(c.id) });
             });
           }
           var cred = await navigator.credentials.create({ publicKey: pk });
-          var payload = {
-            id: cred.id,
-            rawId: bufToB64u(cred.rawId),
-            type: cred.type,
-            response: {
-              attestationObject: bufToB64u(cred.response.attestationObject),
-              clientDataJSON: bufToB64u(cred.response.clientDataJSON),
-            },
-          };
-          var fr = await fetch("/api/admin/passkey/register/finish?state=" + encodeURIComponent(br.data.state), {
+          var fr = await fetch("/api/admin/passkey/register/finish?name=" + encodeURIComponent(name || "Passkey"), {
             method: "POST",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({
+              id: cred.id,
+              rawId: bufToB64url(cred.rawId),
+              type: cred.type,
+              response: {
+                attestationObject: bufToB64url(cred.response.attestationObject),
+                clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+                transports: cred.response.getTransports ? cred.response.getTransports() : [],
+              },
+            }),
           }).then(function (r) { return r.json(); });
           if (fr.status !== "success") throw new Error(fr.message || "绑定失败");
           toast("Passkey 绑定成功");
@@ -1564,23 +1528,47 @@ function b64uToBuf(s) {
       async function loadPasskeyList() {
         var box = document.getElementById("passkeyListBox");
         if (!box) return;
-        var r = await fetch("/api/admin/passkey/list").then(function (x) { return x.json(); });
-        var list = (r && r.data) || [];
-        if (!list.length) {
-          box.innerHTML = '<div class="text-xs text-muted">暂未绑定 Passkey</div>';
-          return;
+        try {
+          var r = await fetch("/api/admin/passkey/list", { credentials: "include" }).then(function (x) { return x.json(); });
+          var list = (r && r.data) || [];
+          if (!list.length) {
+            box.innerHTML = '<div class="text-xs text-muted">暂未绑定 Passkey</div>';
+            return;
+          }
+          box.innerHTML = list.map(function (item) {
+            return '<div class="flex justify-between items-center mt-2"><span>' + E(item.name || "Passkey") + '</span><button type="button" class="btn btn-outline btn-sm" onclick="deletePasskey(' + item.id + ')">删除</button></div>';
+          }).join("");
+        } catch (e) {
+          box.innerHTML = '<div class="text-xs text-muted">Passkey 列表加载失败</div>';
         }
-        box.innerHTML = list.map(function (item) {
-          return '<div class="flex justify-between items-center mt-2"><span>' + E(item.name || "Passkey") + '</span><button type="button" class="btn btn-outline btn-sm" onclick="deletePasskey(' + item.id + ')">删除</button></div>';
-        }).join("");
       }
       async function deletePasskey(id) {
         if (!confirm("确定删除该 Passkey？")) return;
-        await fetch("/api/admin/passkey/" + id + "/delete", { method: "POST" });
+        await fetch("/api/admin/passkey/" + id + "/delete", { method: "POST", credentials: "include" });
         loadPasskeyList();
+      }
+      async function testTelegramSend() {
+        try {
+          await RPC("admin:testTelegram", { text: "VPS Monitor 测试消息：Telegram 汇报线路正常！" });
+          toast("Telegram 测试消息发送成功");
+        } catch (e) {
+          toast("发送失败: " + (e.message || e));
+        }
       }
       async function settingsPage() {
         var s = (await RPC("admin:getSettings")) || {};
+        var nodes = (await RPC("admin:listClients")) || [];
+        var status = (await RPC("common:getNodesLatestStatus")) || {};
+        var liveData = status.data || status || {};
+        var relayOpts = [{ v: "", l: "直连 Telegram API（默认）" }];
+        for (var ni = 0; ni < nodes.length; ni++) {
+          var st = liveData[nodes[ni].uuid];
+          var tag = st && st.online ? "[在线] " : "[离线] ";
+          relayOpts.push({
+            v: nodes[ni].uuid,
+            l: tag + (nodes[ni].name || nodes[ni].uuid),
+          });
+        }
         var sections = [
           { title: "基本", fields: [{ k: "sitename", l: "站点名称" }] },
           {
@@ -1616,6 +1604,20 @@ function b64uToBuf(s) {
               },
             ],
           },
+          {
+            title: "Telegram 汇报",
+            fields: [
+              { k: "tg_bot_token", l: "Bot Token" },
+              { k: "tg_chat_id", l: "Chat ID" },
+              {
+                k: "tg_relay_client_uuid",
+                l: "汇报线路",
+                t: "kvselect",
+                o: relayOpts,
+                h: "国内主控无法连接 api.telegram.org 时，可选择一台可访问 TG 的海外 Agent 节点作为转发节点。",
+              },
+            ],
+          },
         ];
         var h = '<div class="card"><h3>站点设置</h3><form id="settingsForm">';
         for (var si = 0; si < sections.length; si++) {
@@ -1634,6 +1636,18 @@ function b64uToBuf(s) {
                 '>开启</option><option value="false" ' +
                 (v === false ? "selected" : "") +
                 ">关闭</option></select>";
+            } else if (f.t === "kvselect" && f.o) {
+              h += '<select name="' + f.k + '">';
+              for (var oi = 0; oi < f.o.length; oi++)
+                h +=
+                  '<option value="' +
+                  E(f.o[oi].v) +
+                  '" ' +
+                  (v === f.o[oi].v ? "selected" : "") +
+                  ">" +
+                  E(f.o[oi].l) +
+                  "</option>";
+              h += "</select>";
             } else if (f.t === "select" && f.o) {
               h += '<select name="' + f.k + '">';
               for (var oi = 0; oi < f.o.length; oi++)
@@ -1663,14 +1677,11 @@ function b64uToBuf(s) {
           }
         }
         h +=
-          '<button class="btn btn-primary mt-2" type="submit">保存</button></form><div class="card mt-4"><h3>头像</h3><div class="flex items-center gap-3"><img id="avatarPreview" src="/images/ethan-avatar.png" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border)" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%233b82f6%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2255%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2240%22>?</text></svg>\'"><div><input type="file" id="avatarInput" accept="image/*" style="display:none"><button class="btn btn-outline btn-sm" onclick="document.getElementById(\'avatarInput\').click()">选择图片</button><div class="text-xs text-muted mt-1">自动裁切 512x512</div></div></div></div></div>';
-        h +=
-          '<div class="card mt-4"><h3>Passkey 免密登录</h3><div class="text-xs text-muted mb-2">仅支持通过 HTTPS 域名访问（如 https://monitor.260066.xyz）</div><button type="button" class="btn btn-primary btn-sm" onclick="bindPasskey()">绑定新 Passkey</button><div id="passkeyListBox" class="mt-3"></div></div>';
-        setTimeout(loadPasskeyList, 0);
-        return h;
-      }
-
-      async function themePage() {
+          '<button class="btn btn-primary mt-2" type="submit">保存</button>' +
+          '<button class="btn btn-outline mt-2 ml-2" type="button" onclick="testTelegramSend()">发送 TG 测试消息</button>' +
+          '</form>' +
+          '<div class="card mt-4"><h3>Passkey 通行密钥</h3><button type="button" class="btn btn-outline btn-sm" onclick="bindPasskey()">绑定新 Passkey</button><div id="passkeyListBox" class="mt-2"><div class="text-xs text-muted">加载中...</div></div></div>' +
+          '<div class="card mt-4"><h3>头像</h3><div class="flex items-center gap-3"><img id="avatarPreview" src="/images/ethan-avatar.png" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border)" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%233b82f6%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2255%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2240%22>?</text></svg>\'"><div><input type="file" id="avatarInput" accept="image/*" style="display:none"><button class="btn btn-outline btn-sm" onclick="document.getElementById(\'avatarInput\').click()">选择图片</button><div class="text-xs text-muted mt-1">自动裁切 512x512</div></div></div></div></div>';
         return h;
       }
 
@@ -2777,7 +2788,15 @@ function b64uToBuf(s) {
               var v = pair[1];
               if (v === "true") cfg[pair[0]] = true;
               else if (v === "false") cfg[pair[0]] = false;
-              else if (pair[0] !== "auto_discovery_key" && !isNaN(Number(v)) && v !== "") cfg[pair[0]] = Number(v);
+              else if (
+                pair[0] !== "auto_discovery_key" &&
+                pair[0] !== "tg_bot_token" &&
+                pair[0] !== "tg_chat_id" &&
+                pair[0] !== "tg_relay_client_uuid" &&
+                !isNaN(Number(v)) &&
+                v !== ""
+              )
+                cfg[pair[0]] = Number(v);
               else cfg[pair[0]] = v;
             }
             await RPC("admin:editSettings", cfg);
