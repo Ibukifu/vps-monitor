@@ -284,9 +284,10 @@ func serveLoginPage(c *gin.Context, siteName string) {
       <label for="password">密码</label>
       <input id="password" name="password" type="password" autocomplete="current-password" />
       <button id="submit" type="submit">登录</button>
+	  <button id="passkey-btn" type="button" style="margin-top:12px;background:#1e293b;border:1px solid #334155;">使用 Passkey 登录</button>
       <div id="error" class="error" role="alert"></div>
     </form>
-  </main>
+</main>
   <script>
     const form = document.getElementById('login-form');
     const button = document.getElementById('submit');
@@ -313,6 +314,64 @@ func serveLoginPage(c *gin.Context, siteName string) {
         error.textContent = err && err.message ? err.message : '登录失败';
       } finally {
         button.disabled = false;
+      }
+    });
+
+    function b64uToBuf(s) {
+      const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=');
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr.buffer;
+    }
+    function bufToB64u(buf) {
+      const arr = new Uint8Array(buf);
+      let s = '';
+      for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    const passkeyBtn = document.getElementById('passkey-btn');
+    passkeyBtn.addEventListener('click', async () => {
+      error.textContent = '';
+      if (!window.PublicKeyCredential) {
+        error.textContent = '当前浏览器或非 HTTPS 地址不支持 Passkey';
+        return;
+      }
+      passkeyBtn.disabled = true;
+      try {
+        const br = await fetch('/api/passkey/login/begin', { method: 'POST', credentials: 'include' }).then(r => r.json());
+        if (br.status !== 'success') throw new Error(br.message || '初始化失败');
+        const pk = br.data.options.publicKey;
+        pk.challenge = b64uToBuf(pk.challenge);
+        if (pk.allowCredentials) {
+          pk.allowCredentials = pk.allowCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
+        }
+        const assertion = await navigator.credentials.get({ publicKey: pk });
+        const payload = {
+          id: assertion.id,
+          rawId: bufToB64u(assertion.rawId),
+          type: assertion.type,
+          response: {
+            authenticatorData: bufToB64u(assertion.response.authenticatorData),
+            clientDataJSON: bufToB64u(assertion.response.clientDataJSON),
+            signature: bufToB64u(assertion.response.signature),
+            userHandle: assertion.response.userHandle ? bufToB64u(assertion.response.userHandle) : null
+          }
+        };
+        const fr = await fetch('/api/passkey/login/finish?state=' + encodeURIComponent(br.data.state), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        }).then(r => r.json());
+        if (fr.status !== 'success') throw new Error(fr.message || 'Passkey 验证失败');
+        const target = location.pathname.startsWith('/admin') ? '/admin' : '/';
+        location.replace(target);
+      } catch (err) {
+        error.textContent = err && err.message ? err.message : 'Passkey 登录失败';
+      } finally {
+        passkeyBtn.disabled = false;
       }
     });
   </script>
