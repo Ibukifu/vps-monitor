@@ -65,4 +65,7 @@ const (
 	PingRecordPreserveTimeKey = "ping_record_preserve_time"
 	UpdatedAtKey              = "updated_at"
 	XtermjsSettingsKey        = "xtermjs_settings"
+	TelegramBotTokenKey         = "tg_bot_token"
+	TelegramChatIDKey           = "tg_chat_id"
+	TelegramRelayClientUUIDKey  = "tg_relay_client_uuid"
 )
