@@ -1271,8 +1271,7 @@
         if (!session) {
           document.getElementById("sidebar").style.display = "none";
           document.getElementById("main").innerHTML =
-            <button type="button" class="btn btn-outline w-full mt-2" onclick="loginWithPasskey()">使用 Passkey 登录</button>
-            '<div class="card empty-state" style="max-width:400px;margin:80px auto"><h2 style="margin-bottom:20px;text-align:center">Monitor Admin</h2><form id="loginForm"><input name="user" placeholder="用户名" class="mb-3" autofocus required><input name="pass" type="password" placeholder="密码" class="mb-3" required><button class="btn btn-primary w-full" id="loginBtn">登录</button><div id="loginErr" style="color:var(--red);margin-top:10px;font-size:12px"></div></form></div>';
+            '<div class="card empty-state" style="max-width:400px;margin:80px auto"><h2 style="margin-bottom:20px;text-align:center">Monitor Admin</h2><form id="loginForm"><input name="user" placeholder="用户名" class="mb-3" autofocus required><input name="pass" type="password" placeholder="密码" class="mb-3" required><button class="btn btn-primary w-full" id="loginBtn">登录</button><button type="button" class="btn btn-outline w-full mt-2" onclick="loginWithPasskey()">使用 Passkey 登录</button><div id="loginErr" style="color:var(--red);margin-top:10px;font-size:12px"></div></form></div>';
           document.getElementById("loginForm").onsubmit = async function (e) {
             e.preventDefault();
             var f = new FormData(e.target);
