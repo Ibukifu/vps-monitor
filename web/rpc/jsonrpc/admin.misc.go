@@ -12,6 +12,8 @@ import (
 	"github.com/monitor-monitor/monitor/database/tasks"
 	"github.com/monitor-monitor/monitor/pkg/config"
 	"github.com/monitor-monitor/monitor/pkg/rpc"
+	"time"
+	agent_runtime "github.com/monitor-monitor/monitor/web/agent"
 )
 
 // admin.misc.go
@@ -37,6 +39,11 @@ func init() {
 		Name:    "admin:getSessions",
 		Summary: "List all login sessions",
 		Returns: "{ current: string, data: Session[] }",
+	})
+	RegisterWithGroupAndMeta("testTelegram", rpc.RoleAdmin, adminTestTelegram, &rpc.MethodMeta{
+		Name:    "admin:testTelegram",
+		Summary: "Send a test Telegram message",
+		Returns: "{ status: string }",
 	})
 	RegisterWithGroupAndMeta("deleteSession", rpc.RoleAdmin, adminDeleteSession, &rpc.MethodMeta{
 		Name:    "admin:deleteSession",
@@ -205,4 +212,20 @@ func adminOrderClients(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 	actor, ip := auditActor(ctx)
 	auditlog.Log(ip, actor, "order clients", "info")
 	return nil, nil
+}
+func adminTestTelegram(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	var params struct {
+		Text string `json:"text"`
+	}
+	_ = req.BindParams(&params)
+	text := params.Text
+	if text == "" {
+		text = "VPS Monitor 测试消息 (" + time.Now().Format("2006-01-02 15:04:05") + ")"
+	}
+	if err := agent_runtime.SendTelegramMessage(text); err != nil {
+		return nil, rpc.MakeError(rpc.InternalError, err.Error(), nil)
+	}
+	actor, ip := auditActor(ctx)
+	auditlog.Log(ip, actor, "send test telegram message", "info")
+	return map[string]any{"status": "success"}, nil
 }
