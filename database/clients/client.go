@@ -227,10 +227,31 @@ func CreateClientWithName(name string) (clientUUID, token string, err error) {
 }
 
 func CreateClientWithNameAndGroup(name, group string) (clientUUID, token string, err error) {
-	return createClient(name, group)
+	return createClientWithMachineID(name, group, "")
+}
+
+func CreateClientWithAutoDiscovery(name, group, machineID string) (clientUUID, token string, err error) {
+	return createClientWithMachineID(name, group, machineID)
+}
+
+func GetClientByMachineID(machineID string) (client models.Client, err error) {
+	machineID = strings.TrimSpace(machineID)
+	if machineID == "" {
+		return models.Client{}, gorm.ErrRecordNotFound
+	}
+	db := dbcore.GetDBInstance()
+	err = db.Where("machine_id = ?", machineID).First(&client).Error
+	if err != nil {
+		return models.Client{}, err
+	}
+	return client, nil
 }
 
 func createClient(name, group string) (clientUUID, token string, err error) {
+	return createClientWithMachineID(name, group, "")
+}
+
+func createClientWithMachineID(name, group, machineID string) (clientUUID, token string, err error) {
 	// Serialize the read-minimum/create pair so concurrent additions cannot
 	// receive the same leading weight. Client lists sort weight ascending, so a
 	// value below the current minimum puts every newly created node first.
@@ -250,6 +271,7 @@ func createClient(name, group string) (clientUUID, token string, err error) {
 		Token:               token,
 		Name:                name,
 		Group:               strings.TrimSpace(group),
+		MachineID:           strings.TrimSpace(machineID),
 		TrafficResetEnabled: true,
 		PingTaskOrder:       models.UintArray{},
 		CreatedAt:           models.FromTime(now),
