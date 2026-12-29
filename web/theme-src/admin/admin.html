@@ -1605,6 +1605,17 @@ function b64uToBuf(s) {
               },
             ],
           },
+          {
+            title: "安全",
+            fields: [
+              {
+                k: "disable_password_login",
+                l: "禁用密码登录（仅保留 Passkey）",
+                t: "bool",
+                h: "开启前请确保已绑定并测试成功 Passkey，开启后将隐藏账号密码登录框。",
+              },
+            ],
+          },
         ];
         var h = '<div class="card"><h3>站点设置</h3><form id="settingsForm">';
         for (var si = 0; si < sections.length; si++) {
