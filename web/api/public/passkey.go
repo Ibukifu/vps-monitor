@@ -1,6 +1,7 @@
 package public
 
 import (
+	"github.com/go-webauthn/webauthn/protocol"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -146,7 +147,10 @@ func PasskeyRegisterBegin(c *gin.Context) {
 	}
 
 	waUser := &webauthnUser{user: user, creds: creds}
-	options, sessionData, err := w.BeginRegistration(waUser)
+	options, sessionData, err := w.BeginRegistration(
+    waUser,
+    webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
+)
 	if err != nil {
 		api.RespondError(c, http.StatusInternalServerError, "BeginRegistration failed: "+err.Error())
 		return
