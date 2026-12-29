@@ -1616,6 +1616,23 @@
                 o: relayOpts,
                 h: "国内主控无法连接 api.telegram.org 时，可选择一台可访问 TG 的海外 Agent 节点作为转发节点。",
               },
+              {
+                k: "tg_timezone",
+                l: "推送消息时区",
+                t: "kvselect",
+                o: [
+                  { v: "Asia/Shanghai", l: "北京时间 (UTC+8)" },
+                  { v: "Asia/Hong_Kong", l: "香港时间 (UTC+8)" },
+                  { v: "Asia/Taipei", l: "台北时间 (UTC+8)" },
+                  { v: "Asia/Singapore", l: "新加坡时间 (UTC+8)" },
+                  { v: "Asia/Tokyo", l: "东京时间 (UTC+9)" },
+                  { v: "UTC", l: "UTC 标准时间 (UTC+0)" },
+                  { v: "Europe/London", l: "伦敦时间 (Europe/London)" },
+                  { v: "America/New_York", l: "美东时间 (America/New_York)" },
+                  { v: "America/Los_Angeles", l: "美西时间 (America/Los_Angeles)" },
+                ],
+                h: "决定 Telegram 告警消息里显示的时间戳时区。",
+              },
             ],
           },
           {
@@ -2117,7 +2134,7 @@
             execStart +
             "\nRestart=always\nRestartSec=10\n\n[Install]\nWantedBy=multi-user.target\n";
           var release =
-            "https://github.com/QiuXiaoye1112/monitor-agent/releases/latest/download/monitor-agent-linux-amd64";
+            "https://github.com/Ibukifu/monitor-agent/releases/latest/download/monitor-agent-linux-amd64";
           var newPath = path + ".new";
           var cmd =
             'set -e; [ "$(id -u)" -eq 0 ] || { echo "请使用 root 运行"; exit 1; }; [ "$(uname -m)" = "x86_64" ] || { echo "目前仅支持 AMD64"; exit 1; }; TMP=$(mktemp /tmp/monitor-agent-install.XXXXXX); trap \'rm -f "$TMP"\' EXIT; curl -fsSL ' +
@@ -2835,6 +2852,7 @@
                 pair[0] !== "tg_bot_token" &&
                 pair[0] !== "tg_chat_id" &&
                 pair[0] !== "tg_relay_client_uuid" &&
+                pair[0] !== "tg_timezone" &&
                 !isNaN(Number(v)) &&
                 v !== ""
               )
