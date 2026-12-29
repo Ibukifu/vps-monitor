@@ -349,7 +349,7 @@ export function useNodeCardPingTasks(
   const state = useNodePingTaskDisplay(uuid, { hours, enabled, taskOrder: options?.taskOrder })
   const taskRows = computed<PingTaskRow[]>(() => {
     if (state.taskRows.value.length)
-      return state.taskRows.value.slice(0, 3)
+      return state.taskRows.value.slice(0, appStore.cardPingCount)
     const message = state.loading.value ? '加载中' : '暂无任务'
     return [{
       id: 'empty',
