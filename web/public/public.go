@@ -155,6 +155,22 @@ func getFaviconTimestamp() string {
 
 func serveLoginPage(c *gin.Context, siteName string) {
 	escapedSiteName := html.EscapeString(siteName)
+	disablePasswordLogin, _ := config.GetAs[bool](config.DisablePasswordLoginKey, false)
+	formHTML := `    <form id="login-form">
+      <label for="username">用户名</label>
+      <input id="username" name="username" autocomplete="username" autofocus />
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" />
+      <button id="submit" type="submit">登录</button>
+      <button id="passkey-btn" type="button" style="margin-top:12px;background:#1e293b;border:1px solid #334155;">使用 Passkey 登录</button>
+      <div id="error" class="error" role="alert"></div>
+    </form>`
+	if disablePasswordLogin {
+		formHTML = `    <div id="login-form">
+      <button id="passkey-btn" type="button">使用 Passkey 登录</button>
+      <div id="error" class="error" role="alert"></div>
+    </div>`
+	}
 	favTimestamp := getFaviconTimestamp()
 	page := `<!doctype html>
 <html lang="zh-CN">
@@ -278,22 +294,14 @@ func serveLoginPage(c *gin.Context, siteName string) {
       <img src="/images/ethan-avatar.png" alt="logo" onerror="this.style.display='none'" />
       <h1>` + escapedSiteName + `</h1>
     </div>
-    <form id="login-form">
-      <label for="username">用户名</label>
-      <input id="username" name="username" autocomplete="username" autofocus />
-      <label for="password">密码</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" />
-      <button id="submit" type="submit">登录</button>
-	  <button id="passkey-btn" type="button" style="margin-top:12px;background:#1e293b;border:1px solid #334155;">使用 Passkey 登录</button>
-      <div id="error" class="error" role="alert"></div>
-    </form>
+    ` + formHTML + `
 </main>
   <script>
     const form = document.getElementById('login-form');
     const button = document.getElementById('submit');
     const error = document.getElementById('error');
 
-    form.addEventListener('submit', async (event) => {
+    if (form && form.tagName === 'FORM') form.addEventListener('submit', async (event) => {
       event.preventDefault();
       error.textContent = '';
       button.disabled = true;
