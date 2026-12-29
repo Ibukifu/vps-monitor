@@ -34,6 +34,11 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Fetch WebAuthn dependency
+        run: |
+          go get github.com/go-webauthn/webauthn@latest
+          go mod tidy
+
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
