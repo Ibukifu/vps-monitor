@@ -664,7 +664,12 @@ self.addEventListener('activate', (event) => {
 			return
 		}
 
-		// 没有自定义 favicon 时不再回退到主题默认图标，避免显示内置头像。
+		// 回退：读取内置图标 web/public/vpsTheme/dist/favicon.ico
+		if data, err := PublicFS.ReadFile("vpsTheme/dist/favicon.ico"); err == nil {
+			c.Data(http.StatusOK, "image/x-icon", data)
+			return
+		}
+
 		c.Status(http.StatusNotFound)
 	})
 
