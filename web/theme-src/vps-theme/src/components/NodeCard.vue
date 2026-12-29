@@ -12,7 +12,8 @@ import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, 
 import { getDiskPercentage, getMemoryPercentage, getTrafficUsed, getTrafficUsedPercentage, hasTrafficLimit } from '@/utils/nodeMetricsHelper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
-
+import { getDaysUntilExpired, getExpireStatus } from '@/utils/tagHelper'
+  
 const props = withDefaults(defineProps<{
   node: NodeData
   reduceMotion?: boolean
@@ -76,6 +77,28 @@ const uptimeDaysText = computed(() => {
   const days = getUptimeDays(props.node.uptime)
   return appStore.lang === 'zh-CN' ? `在线 ${days} 天` : `${days} days online`
 })
+  
+const expireTagText = computed(() => {
+  if (!props.node.expired_at || String(props.node.expired_at).startsWith('0001-01-01'))
+    return ''
+  const status = getExpireStatus(props.node.expired_at)
+  const days = getDaysUntilExpired(props.node.expired_at)
+  if (status === 'expired')
+    return appStore.lang === 'zh-CN' ? '已过期' : 'Expired'
+  if (status === 'long_term')
+    return appStore.lang === 'zh-CN' ? '长期' : 'Long-term'
+  return appStore.lang === 'zh-CN' ? `剩 ${days} 天` : `${days}d left`
+})
+  
+const expireTagClass = computed(() => {
+  const status = getExpireStatus(props.node.expired_at)
+  if (status === 'expired')
+    return 'text-red-500'
+  const days = getDaysUntilExpired(props.node.expired_at)
+  if (days <= 3)
+    return 'text-orange-500'
+  return 'text-muted-foreground'
+})
 
 function getRegionAltText(region: string): string {
   return getRegionDisplayName(region) || getRegionCode(region)
@@ -84,7 +107,7 @@ function getRegionAltText(region: string): string {
 function hasRegion(region: string | null | undefined): boolean {
   return Boolean(region?.trim())
 }
-
+  
 function taskSummary(): string {
   const count = taskRows.value[0]?.id === 'empty' ? 0 : taskRows.value.length
   if (count === 3)
@@ -152,9 +175,16 @@ function activateCard() {
 
     <template #default>
       <div class="flex flex-col relative" :class="nodeCardContentClass">
-        <div class="relative z-20 flex items-center gap-1.5 -mt-1 h-[19px] overflow-hidden">
+        <div class="relative z-20 flex items-center justify-between gap-1.5 -mt-1 h-[19px] overflow-hidden">
           <span class="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-slate-500/10 text-muted-foreground leading-tight">
             {{ uptimeDaysText }}
+          </span>
+          <span
+            v-if="expireTagText"
+            class="shrink-0 text-[11px] tabular-nums leading-tight"
+            :class="expireTagClass"
+          >
+            {{ expireTagText }}
           </span>
         </div>
 

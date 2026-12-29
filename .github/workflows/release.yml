@@ -40,6 +40,19 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Build vpsTheme frontend
+        run: |
+          cd web/theme-src/vps-theme
+          bun install --frozen-lockfile
+          bun run build-only
+          rm -rf ../../public/vpsTheme/dist/assets
+          cp -r dist/* ../../public/vpsTheme/dist/
+
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
