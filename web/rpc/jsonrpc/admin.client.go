@@ -16,6 +16,7 @@ import (
 	v2 "github.com/monitor-monitor/monitor/protocol/v2"
 	agent_runtime "github.com/monitor-monitor/monitor/web/agent"
 	report_cache "github.com/monitor-monitor/monitor/web/report"
+	"github.com/monitor-monitor/monitor/database/models"
 )
 
 // admin.client.go
@@ -230,13 +231,22 @@ func adminEditClient(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Js
 		"token",
 		"remark",
 		"public_remark",
-		"price",
-		"billing_cycle",
 		"auto_renewal",
 		"currency",
-		"expired_at",
 	} {
 		delete(update, key)
+	}
+	if rawExp, exists := update["expired_at"]; exists {
+		if rawExp == nil {
+			update["expired_at"] = nil
+		} else if s, ok := rawExp.(string); ok {
+			s = strings.TrimSpace(s)
+			if s == "" {
+				update["expired_at"] = nil
+			} else if t, err := time.ParseInLocation("2006-01-02", s, models.GetAppLocation()); err == nil {
+				update["expired_at"] = models.LocalTime(t)
+			}
+		}
 	}
 	uuid, _ := update["uuid"].(string)
 	if uuid == "" {

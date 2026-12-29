@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/monitor-monitor/monitor/database/dbcore"
 	"github.com/monitor-monitor/monitor/database/models"
@@ -32,8 +33,8 @@ var (
 func StartTelegramMonitor() {
 	tgMonitorOnce.Do(func() {
 		go func() {
-			// 等待 15 秒让已连接节点重连，避免重启时误报离线
-			time.Sleep(15 * time.Second)
+			// 等待 45 秒让已连接节点（含转发节点）完成重连，避免重启时误报或发送失败
+			time.Sleep(45 * time.Second)
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
 			for {
@@ -42,6 +43,18 @@ func StartTelegramMonitor() {
 			}
 		}()
 	})
+}
+
+func getTGTimeLocation() *time.Location {
+	tz, _ := config.GetAs[string](config.TelegramTimezoneKey, "Asia/Shanghai")
+	tz = strings.TrimSpace(tz)
+	if tz == "" {
+		tz = "Asia/Shanghai"
+	}
+	if loc, err := time.LoadLocation(tz); err == nil {
+		return loc
+	}
+	return time.FixedZone("CST", 8*3600)
 }
 
 func notifyTGAsync(text string) {
@@ -94,6 +107,7 @@ func runTelegramMonitorTick() {
 
 	reports := agent_runtime.GetLatestReport()
 	now := time.Now()
+	tgNowStr := now.In(getTGTimeLocation()).Format("2006-01-02 15:04:05")
 	offlineDur := time.Duration(offlineMinutes) * time.Minute
 	loadCooldown := time.Duration(loadCooldownMin) * time.Minute
 
@@ -126,7 +140,7 @@ func runTelegramMonitorTick() {
 					downDur := now.Sub(st.offlineSince).Round(time.Second)
 					notifyTGAsync(fmt.Sprintf(
 						"✅ 节点恢复上线\n节点：%s\n离线时长：%s\n时间：%s",
-						name, downDur, now.Format("2006-01-02 15:04:05"),
+						name, downDur, tgNowStr,
 					))
 				}
 				st.wasOnline = true
@@ -143,7 +157,7 @@ func runTelegramMonitorTick() {
 				st.offlineAlerted = true
 				notifyTGAsync(fmt.Sprintf(
 					"🔴 节点离线告警\n节点：%s\n已离线：≥ %d 分钟\n时间：%s",
-					name, offlineMinutes, now.Format("2006-01-02 15:04:05"),
+					name, offlineMinutes, tgNowStr,
 				))
 			}
 		}
@@ -171,7 +185,7 @@ func runTelegramMonitorTick() {
 					st.lastLoadAlert = now
 					notifyTGAsync(fmt.Sprintf(
 						"⚠️ 节点高负载告警\n节点：%s\n异常：%s\n时间：%s",
-						name, strings.Join(reasons, "，"), now.Format("2006-01-02 15:04:05"),
+						name, strings.Join(reasons, "，"), tgNowStr,
 					))
 				}
 			}
@@ -197,19 +211,33 @@ func runTelegramMonitorTick() {
 			} else if tgReady && expireEnabled && now.Sub(st.lastExpireAlert) >= 24*time.Hour {
 				remain := exp.Sub(now)
 				if remain <= time.Duration(expireDays)*24*time.Hour {
-					st.lastExpireAlert = now
+					// 先占位 2 分钟防并发重复发，发送成功后再锁 24 小时
+					st.lastExpireAlert = now.Add(-24*time.Hour + 2*time.Minute)
 					remainDays := int(remain.Hours() / 24)
+					var msg string
 					if remain <= 0 {
-						notifyTGAsync(fmt.Sprintf(
+						msg = fmt.Sprintf(
 							"⏰ VPS 已过期提醒\n节点：%s\n到期时间：%s",
 							name, exp.Format("2006-01-02"),
-						))
+						)
 					} else {
-						notifyTGAsync(fmt.Sprintf(
+						msg = fmt.Sprintf(
 							"⏰ VPS 即将到期提醒\n节点：%s\n剩余：约 %d 天\n到期时间：%s",
 							name, remainDays, exp.Format("2006-01-02"),
-						))
+						)
 					}
+					uuid := c.UUID
+					go func(u, text string) {
+						if err := agent_runtime.SendTelegramMessage(text); err != nil {
+							log.Printf("[TG Monitor] send failed: %v", err)
+							return
+						}
+						tgStateMu.Lock()
+						if cur, ok := tgNodeStates[u]; ok {
+							cur.lastExpireAlert = time.Now()
+						}
+						tgStateMu.Unlock()
+					}(uuid, msg)
 				}
 			}
 		}

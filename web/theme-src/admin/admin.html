@@ -1549,7 +1549,7 @@
       }
       async function testTelegramSend() {
         try {
-          await RPC("admin:testTelegram", { text: "VPS Monitor 测试消息：Telegram 汇报线路正常！" });
+          await RPCStrict("admin:testTelegram", { text: "VPS Monitor 测试消息：Telegram 汇报线路正常！" });
           toast("Telegram 测试消息发送成功");
         } catch (e) {
           toast("发送失败: " + (e.message || e));
@@ -1615,6 +1615,23 @@
                 t: "kvselect",
                 o: relayOpts,
                 h: "国内主控无法连接 api.telegram.org 时，可选择一台可访问 TG 的海外 Agent 节点作为转发节点。",
+              },
+              {
+                k: "tg_timezone",
+                l: "推送消息时区",
+                t: "kvselect",
+                o: [
+                  { v: "Asia/Shanghai", l: "北京时间 (UTC+8)" },
+                  { v: "Asia/Hong_Kong", l: "香港时间 (UTC+8)" },
+                  { v: "Asia/Taipei", l: "台北时间 (UTC+8)" },
+                  { v: "Asia/Singapore", l: "新加坡时间 (UTC+8)" },
+                  { v: "Asia/Tokyo", l: "东京时间 (UTC+9)" },
+                  { v: "UTC", l: "UTC 标准时间 (UTC+0)" },
+                  { v: "Europe/London", l: "伦敦时间 (Europe/London)" },
+                  { v: "America/New_York", l: "美东时间 (America/New_York)" },
+                  { v: "America/Los_Angeles", l: "美西时间 (America/Los_Angeles)" },
+                ],
+                h: "决定 Telegram 告警消息里显示的时间戳时区。",
               },
             ],
           },
@@ -2117,7 +2134,7 @@
             execStart +
             "\nRestart=always\nRestartSec=10\n\n[Install]\nWantedBy=multi-user.target\n";
           var release =
-            "https://github.com/QiuXiaoye1112/monitor-agent/releases/latest/download/monitor-agent-linux-amd64";
+            "https://github.com/Ibukifu/monitor-agent/releases/latest/download/monitor-agent-linux-amd64";
           var newPath = path + ".new";
           var cmd =
             'set -e; [ "$(id -u)" -eq 0 ] || { echo "请使用 root 运行"; exit 1; }; [ "$(uname -m)" = "x86_64" ] || { echo "目前仅支持 AMD64"; exit 1; }; TMP=$(mktemp /tmp/monitor-agent-install.XXXXXX); trap \'rm -f "$TMP"\' EXIT; curl -fsSL ' +
@@ -2164,6 +2181,15 @@
           n.traffic_reset_enabled !== undefined
             ? n.traffic_reset_enabled
             : true;
+        var nbc = n.billing_cycle || 0;
+        var nprice = n.price !== undefined && n.price !== null ? n.price : 0;
+        var nexp = "";
+        if (n.expired_at) {
+          var _es = String(n.expired_at);
+          if (_es.length >= 10 && _es.indexOf("0001-01-01") !== 0) {
+            nexp = _es.slice(0, 10);
+          }
+        }
         openModal(
           id,
           "编辑节点",
@@ -2202,6 +2228,15 @@
             '"></div><div class="form-group"><label>流量阈值 (GB)</label><input name="traffic_limit" type="number" value="' +
             ntl +
             '"></div></div>' +
+            '<h4 class="sec-title">到期与续费</h4>' +
+            '<div class="modal-grid"><div class="form-group"><label>到期日期</label><input name="expired_at" type="date" value="' +
+            E(nexp) +
+            '"></div><div class="form-group"><label>计费周期 (天)</label><input name="billing_cycle" type="number" min="0" placeholder="月付30 / 季付90 / 年付365" value="' +
+            (nbc || "") +
+            '"></div></div>' +
+            '<div class="modal-grid"><div class="form-group"><label>价格 (填>0才会显示前台到期标签)</label><input name="price" type="number" step="0.01" value="' +
+            nprice +
+            '"></div><div class="form-group"></div></div>' +
             renderNodePingSelector(pingTasks, n.ping_task_order || []) +
             '<button class="btn btn-primary w-full mt-3" type="submit">保存</button></form>',
         );
@@ -2233,6 +2268,9 @@
               parseInt(f.get("traffic_reset_minute")) || 0,
             traffic_compensation: Math.round(compGB * 1073741824),
             traffic_reset_enabled: f.get("traffic_reset_enabled") === "true",
+            expired_at: f.get("expired_at") ? f.get("expired_at") : null,
+            billing_cycle: parseInt(f.get("billing_cycle")) || 0,
+            price: parseFloat(f.get("price")) || 0,
             ping_task_order: collectNodePingOrder(e.target),
           };
           submitButton.disabled = true;
@@ -2814,6 +2852,7 @@
                 pair[0] !== "tg_bot_token" &&
                 pair[0] !== "tg_chat_id" &&
                 pair[0] !== "tg_relay_client_uuid" &&
+                pair[0] !== "tg_timezone" &&
                 !isNaN(Number(v)) &&
                 v !== ""
               )
