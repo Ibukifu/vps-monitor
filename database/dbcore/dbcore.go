@@ -293,6 +293,7 @@ func GetDBInstance() *gorm.DB {
 		// 自动迁移模型
 		err = instance.AutoMigrate(
 			&models.User{},
+			&models.PasskeyCredential{},
 			&models.Client{},
 			&models.Record{},
 			&models.Log{},
