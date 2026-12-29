@@ -1485,6 +1485,16 @@
               },
             ],
           },
+          {
+            title: "自动发现",
+            fields: [
+              {
+                k: "auto_discovery_key",
+                l: "自动发现密钥 (≥12位)",
+                h: "注册地址：" + E(window.location.origin + "/api/clients/register") + "<br>Agent 参数：-e " + E(window.location.origin) + " --auto-discovery " + E(String(s.auto_discovery_key || "你的密钥")),
+              },
+            ],
+          },
         ];
         var h = '<div class="card"><h3>站点设置</h3><form id="settingsForm">';
         for (var si = 0; si < sections.length; si++) {
@@ -2639,7 +2649,7 @@
               var v = pair[1];
               if (v === "true") cfg[pair[0]] = true;
               else if (v === "false") cfg[pair[0]] = false;
-              else if (!isNaN(Number(v)) && v !== "") cfg[pair[0]] = Number(v);
+              else if (pair[0] !== "auto_discovery_key" && !isNaN(Number(v)) && v !== "") cfg[pair[0]] = Number(v);
               else cfg[pair[0]] = v;
             }
             await RPC("admin:editSettings", cfg);
