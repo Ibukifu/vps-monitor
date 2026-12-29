@@ -32,8 +32,8 @@ var (
 func StartTelegramMonitor() {
 	tgMonitorOnce.Do(func() {
 		go func() {
-			// 等待 15 秒让已连接节点重连，避免重启时误报离线
-			time.Sleep(15 * time.Second)
+			// 等待 45 秒让已连接节点（含转发节点）完成重连，避免重启时误报或发送失败
+			time.Sleep(45 * time.Second)
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
 			for {
@@ -162,56 +162,4 @@ func runTelegramMonitorTick() {
 					}
 				}
 				if diskThreshold > 0 && rep.Disk.Total > 0 {
-					diskPct := float64(rep.Disk.Used) * 100.0 / float64(rep.Disk.Total)
-					if diskPct >= float64(diskThreshold) {
-						reasons = append(reasons, fmt.Sprintf("硬盘 %.1f%% ≥ %d%%", diskPct, diskThreshold))
-					}
-				}
-				if len(reasons) > 0 {
-					st.lastLoadAlert = now
-					notifyTGAsync(fmt.Sprintf(
-						"⚠️ 节点高负载告警\n节点：%s\n异常：%s\n时间：%s",
-						name, strings.Join(reasons, "，"), now.Format("2006-01-02 15:04:05"),
-					))
-				}
-			}
-		}
-
-		// 3. 到期提醒 & 自动续费
-		exp := time.Time(c.ExpiredAt)
-		if !exp.IsZero() {
-			if now.After(exp) && online && autoRenewEnabled && c.BillingCycle > 0 {
-				newExp := exp.AddDate(0, 0, c.BillingCycle)
-				if err := db.Model(&models.Client{}).
-					Where("uuid = ?", c.UUID).
-					Update("expired_at", models.LocalTime(newExp)).Error; err == nil {
-					log.Printf("[TG Monitor] auto-renewed %s (%s): %s -> %s", name, c.UUID, exp.Format("2006-01-02"), newExp.Format("2006-01-02"))
-					st.lastExpireAlert = time.Time{}
-					if tgReady {
-						notifyTGAsync(fmt.Sprintf(
-							"♻️ 节点已自动续费\n节点：%s\n周期：+%d 天\n原到期：%s\n新到期：%s",
-							name, c.BillingCycle, exp.Format("2006-01-02"), newExp.Format("2006-01-02"),
-						))
-					}
-				}
-			} else if tgReady && expireEnabled && now.Sub(st.lastExpireAlert) >= 24*time.Hour {
-				remain := exp.Sub(now)
-				if remain <= time.Duration(expireDays)*24*time.Hour {
-					st.lastExpireAlert = now
-					remainDays := int(remain.Hours() / 24)
-					if remain <= 0 {
-						notifyTGAsync(fmt.Sprintf(
-							"⏰ VPS 已过期提醒\n节点：%s\n到期时间：%s",
-							name, exp.Format("2006-01-02"),
-						))
-					} else {
-						notifyTGAsync(fmt.Sprintf(
-							"⏰ VPS 即将到期提醒\n节点：%s\n剩余：约 %d 天\n到期时间：%s",
-							name, remainDays, exp.Format("2006-01-02"),
-						))
-					}
-				}
-			}
-		}
-	}
-}
+					disk
