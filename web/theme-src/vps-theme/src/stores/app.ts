@@ -923,6 +923,8 @@ const useAppStore = defineStore('app', () => {
 
   const dataUpdateInterval = computed<number>(() => readNumberSetting(themeSettings.value, 'dataUpdateInterval', 3, 1, 60))
 
+  const cardPingCount = computed<number>(() => readNumberSetting(themeSettings.value, 'cardPingCount', 3, 1, 10))
+  
   const stopEarth = computed<boolean>(() => readBooleanSetting(themeSettings.value, 'stopEarth', false))
 
   const earthRenderer = computed<EarthRenderer>(() => {
@@ -1190,6 +1192,7 @@ const useAppStore = defineStore('app', () => {
     alertTitle,
     alertContent,
     dataUpdateInterval,
+    cardPingCount,
     stopEarth,
     earthRenderer,
     hideEarth,
