@@ -6,7 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-    _ "time/tzdata"
+	_ "time/tzdata"
+
 	"github.com/monitor-monitor/monitor/database/dbcore"
 	"github.com/monitor-monitor/monitor/database/models"
 	"github.com/monitor-monitor/monitor/pkg/config"
@@ -43,6 +44,7 @@ func StartTelegramMonitor() {
 		}()
 	})
 }
+
 func getTGTimeLocation() *time.Location {
 	tz, _ := config.GetAs[string](config.TelegramTimezoneKey, "Asia/Shanghai")
 	tz = strings.TrimSpace(tz)
@@ -54,6 +56,7 @@ func getTGTimeLocation() *time.Location {
 	}
 	return time.FixedZone("CST", 8*3600)
 }
+
 func notifyTGAsync(text string) {
 	go func() {
 		if err := agent_runtime.SendTelegramMessage(text); err != nil {
@@ -172,7 +175,7 @@ func runTelegramMonitorTick() {
 						reasons = append(reasons, fmt.Sprintf("内存 %.1f%% ≥ %d%%", memPct, memThreshold))
 					}
 				}
-        if diskThreshold > 0 && rep.Disk.Total > 0 {
+				if diskThreshold > 0 && rep.Disk.Total > 0 {
 					diskPct := float64(rep.Disk.Used) * 100.0 / float64(rep.Disk.Total)
 					if diskPct >= float64(diskThreshold) {
 						reasons = append(reasons, fmt.Sprintf("硬盘 %.1f%% ≥ %d%%", diskPct, diskThreshold))
@@ -185,3 +188,58 @@ func runTelegramMonitorTick() {
 						name, strings.Join(reasons, "，"), tgNowStr,
 					))
 				}
+			}
+		}
+
+		// 3. 到期提醒 & 自动续费
+		exp := time.Time(c.ExpiredAt)
+		if !exp.IsZero() {
+			if now.After(exp) && online && autoRenewEnabled && c.BillingCycle > 0 {
+				newExp := exp.AddDate(0, 0, c.BillingCycle)
+				if err := db.Model(&models.Client{}).
+					Where("uuid = ?", c.UUID).
+					Update("expired_at", models.LocalTime(newExp)).Error; err == nil {
+					log.Printf("[TG Monitor] auto-renewed %s (%s): %s -> %s", name, c.UUID, exp.Format("2006-01-02"), newExp.Format("2006-01-02"))
+					st.lastExpireAlert = time.Time{}
+					if tgReady {
+						notifyTGAsync(fmt.Sprintf(
+							"♻️ 节点已自动续费\n节点：%s\n周期：+%d 天\n原到期：%s\n新到期：%s",
+							name, c.BillingCycle, exp.Format("2006-01-02"), newExp.Format("2006-01-02"),
+						))
+					}
+				}
+			} else if tgReady && expireEnabled && now.Sub(st.lastExpireAlert) >= 24*time.Hour {
+				remain := exp.Sub(now)
+				if remain <= time.Duration(expireDays)*24*time.Hour {
+					// 先占位 2 分钟防并发重复发，发送成功后再锁 24 小时
+					st.lastExpireAlert = now.Add(-24*time.Hour + 2*time.Minute)
+					remainDays := int(remain.Hours() / 24)
+					var msg string
+					if remain <= 0 {
+						msg = fmt.Sprintf(
+							"⏰ VPS 已过期提醒\n节点：%s\n到期时间：%s",
+							name, exp.Format("2006-01-02"),
+						)
+					} else {
+						msg = fmt.Sprintf(
+							"⏰ VPS 即将到期提醒\n节点：%s\n剩余：约 %d 天\n到期时间：%s",
+							name, remainDays, exp.Format("2006-01-02"),
+						)
+					}
+					uuid := c.UUID
+					go func(u, text string) {
+						if err := agent_runtime.SendTelegramMessage(text); err != nil {
+							log.Printf("[TG Monitor] send failed: %v", err)
+							return
+						}
+						tgStateMu.Lock()
+						if cur, ok := tgNodeStates[u]; ok {
+							cur.lastExpireAlert = time.Now()
+						}
+						tgStateMu.Unlock()
+					}(uuid, msg)
+				}
+			}
+		}
+	}
+}
