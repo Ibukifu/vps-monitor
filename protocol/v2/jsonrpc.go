@@ -18,6 +18,8 @@ const (
 	MethodAgentPull                  = "agent.pull"
 	MethodAgentTrafficSnapshot       = "agent.trafficSnapshot"
 	MethodAgentTrafficSnapshotResult = "agent.trafficSnapshotResult"
+	MethodAgentTelegramSend          = "agent.telegramSend"
+	MethodAgentTelegramSendResult    = "agent.telegramSendResult"
 )
 
 type Request struct {
@@ -111,7 +113,18 @@ type TrafficSnapshotResultParams struct {
 	TotalUp     int64  `json:"total_up"`
 	TotalDown   int64  `json:"total_down"`
 }
+type TelegramSendParams struct {
+	OperationID string `json:"operation_id"`
+	BotToken    string `json:"bot_token"`
+	ChatID      string `json:"chat_id"`
+	Text        string `json:"text"`
+}
 
+type TelegramSendResultParams struct {
+	OperationID string `json:"operation_id"`
+	Success     bool   `json:"success"`
+	Error       string `json:"error,omitempty"`
+}
 func Success(id any, result any) Response {
 	return Response{JSONRPC: Version, ID: id, Result: result}
 }

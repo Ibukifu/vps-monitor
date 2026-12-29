@@ -67,6 +67,7 @@ func RunServer() {
 	}
 	go geoip.InitGeoIp()
 	go DoScheduledWork()
+	go StartTelegramMonitor()
 	// oidcInit
 	go oauth.Initialize()
 
