@@ -164,3 +164,12 @@ func (ua UintArray) Value() (driver.Value, error) {
 	}
 	return json.Marshal(ua)
 }
+// PasskeyCredential stores WebAuthn/Passkey credentials for a user.
+type PasskeyCredential struct {
+	ID             uint      `json:"id" gorm:"primaryKey;autoIncrement"`
+	UserUUID       string    `json:"user_uuid" gorm:"type:varchar(36);index;not null"`
+	CredentialID   string    `json:"credential_id" gorm:"type:varchar(512);uniqueIndex;not null"`
+	Name           string    `json:"name" gorm:"type:varchar(100)"`
+	CredentialJSON string    `json:"-" gorm:"type:longtext;not null"`
+	CreatedAt      LocalTime `json:"created_at"`
+}
