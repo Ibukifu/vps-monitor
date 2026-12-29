@@ -123,6 +123,18 @@ func handleV2RPC(uuid string, req v2.Request, allowWait bool) v2.Response {
 			}
 			return v2.Error(req.ID, -32004, "traffic snapshot is no longer pending", err.Error())
 		}
+	case v2.MethodAgentTelegramSendResult:
+		var params v2.TelegramSendResultParams
+		if err := bindV2Params(req.Params, &params); err != nil {
+			return v2.Error(req.ID, -32602, "invalid telegram send result params", err.Error())
+		}
+		if err := agent_runtime.ResolveTelegramSend(uuid, params); err != nil {
+			if errors.Is(err, agent_runtime.ErrTelegramSendNotPending) {
+				return v2.Success(req.ID, gin.H{"status": "ignored"})
+			}
+			return v2.Error(req.ID, -32004, "telegram send is no longer pending", err.Error())
+		}
+		return v2.Success(req.ID, gin.H{"status": "success"})
 		return v2.Success(req.ID, gin.H{"status": "success"})
 	case v2.MethodAgentPull:
 		var params v2.PullParams
