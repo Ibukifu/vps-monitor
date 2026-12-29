@@ -1,9 +1,10 @@
-name: Build VPS Monitor on Test
+name: Build VPS Monitor
 
 on:
   push:
     branches:
       - test
+      - main
   workflow_dispatch:
 
 jobs:
