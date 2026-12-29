@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-
+    _ "time/tzdata"
 	"github.com/monitor-monitor/monitor/database/dbcore"
 	"github.com/monitor-monitor/monitor/database/models"
 	"github.com/monitor-monitor/monitor/pkg/config"
@@ -43,7 +43,17 @@ func StartTelegramMonitor() {
 		}()
 	})
 }
-
+func getTGTimeLocation() *time.Location {
+	tz, _ := config.GetAs[string](config.TelegramTimezoneKey, "Asia/Shanghai")
+	tz = strings.TrimSpace(tz)
+	if tz == "" {
+		tz = "Asia/Shanghai"
+	}
+	if loc, err := time.LoadLocation(tz); err == nil {
+		return loc
+	}
+	return time.FixedZone("CST", 8*3600)
+}
 func notifyTGAsync(text string) {
 	go func() {
 		if err := agent_runtime.SendTelegramMessage(text); err != nil {
@@ -94,6 +104,7 @@ func runTelegramMonitorTick() {
 
 	reports := agent_runtime.GetLatestReport()
 	now := time.Now()
+	tgNowStr := now.In(getTGTimeLocation()).Format("2006-01-02 15:04:05")
 	offlineDur := time.Duration(offlineMinutes) * time.Minute
 	loadCooldown := time.Duration(loadCooldownMin) * time.Minute
 
@@ -126,7 +137,7 @@ func runTelegramMonitorTick() {
 					downDur := now.Sub(st.offlineSince).Round(time.Second)
 					notifyTGAsync(fmt.Sprintf(
 						"✅ 节点恢复上线\n节点：%s\n离线时长：%s\n时间：%s",
-						name, downDur, now.Format("2006-01-02 15:04:05"),
+						name, downDur, tgNowStr,
 					))
 				}
 				st.wasOnline = true
@@ -143,7 +154,7 @@ func runTelegramMonitorTick() {
 				st.offlineAlerted = true
 				notifyTGAsync(fmt.Sprintf(
 					"🔴 节点离线告警\n节点：%s\n已离线：≥ %d 分钟\n时间：%s",
-					name, offlineMinutes, now.Format("2006-01-02 15:04:05"),
+					name, offlineMinutes, tgNowStr,
 				))
 			}
 		}
@@ -161,5 +172,16 @@ func runTelegramMonitorTick() {
 						reasons = append(reasons, fmt.Sprintf("内存 %.1f%% ≥ %d%%", memPct, memThreshold))
 					}
 				}
-				if diskThreshold > 0 && rep.Disk.Total > 0 {
-					disk
+        if diskThreshold > 0 && rep.Disk.Total > 0 {
+					diskPct := float64(rep.Disk.Used) * 100.0 / float64(rep.Disk.Total)
+					if diskPct >= float64(diskThreshold) {
+						reasons = append(reasons, fmt.Sprintf("硬盘 %.1f%% ≥ %d%%", diskPct, diskThreshold))
+					}
+				}
+				if len(reasons) > 0 {
+					st.lastLoadAlert = now
+					notifyTGAsync(fmt.Sprintf(
+						"⚠️ 节点高负载告警\n节点：%s\n异常：%s\n时间：%s",
+						name, strings.Join(reasons, "，"), tgNowStr,
+					))
+				}
