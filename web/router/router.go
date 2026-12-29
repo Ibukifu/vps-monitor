@@ -60,6 +60,8 @@ func registerPublicRoutes(r *gin.Engine) {
 
 	// 非 JSON / 特殊流程，保留 REST handler。
 	r.POST("/api/login", public_api.Login)
+	r.POST("/api/passkey/login/begin", public_api.PasskeyLoginBegin)
+	r.POST("/api/passkey/login/finish", public_api.PasskeyLoginFinish)
 	r.GET("/api/logout", public_api.Logout)
 	r.GET("/api/mjpeg_live", public_api.MjpegLiveHandler)
 	r.POST("/api/avatar", api.RequireRole(api.RoleAdmin), admin.UploadAvatar)
@@ -116,7 +118,13 @@ func registerAdminRoutes(r *gin.Engine) {
 	g.POST("/upload/backup", admin.UploadBackup)
 	g.GET("/test/geoip", jsonRpc.Bind("admin:testGeoip", jsonRpc.WithQuery("ip")))
 	g.POST("/update/user", admin.UpdateUser)
-
+passkeyGroup := g.Group("/passkey")
+	{
+		passkeyGroup.POST("/register/begin", public_api.PasskeyRegisterBegin)
+		passkeyGroup.POST("/register/finish", public_api.PasskeyRegisterFinish)
+		passkeyGroup.GET("/list", public_api.PasskeyList)
+		passkeyGroup.POST("/:id/delete", public_api.PasskeyDelete)
+	}
 	// 仅保留主题自定义设置。主题上传/切换已合并进默认 VPS 主题，不再暴露。
 	theme := g.Group("/theme")
 	{
