@@ -1618,6 +1618,27 @@
               },
             ],
           },
+          {
+            title: "汇报规则与自动续费",
+            fields: [
+              { k: "tg_notify_offline_enabled", l: "离线提醒", t: "bool" },
+              { k: "tg_offline_minutes", l: "离线多久提醒（分钟）", t: "num", h: "默认 3 分钟（节点失联超过该时长后汇报一次）" },
+              { k: "tg_notify_online_enabled", l: "重新上线提醒", t: "bool" },
+              { k: "tg_notify_load_enabled", l: "高负载提醒", t: "bool" },
+              { k: "tg_cpu_threshold", l: "CPU 告警阈值（%）", t: "num", h: "默认 90%" },
+              { k: "tg_mem_threshold", l: "内存告警阈值（%）", t: "num", h: "默认 90%" },
+              { k: "tg_disk_threshold", l: "硬盘告警阈值（%）", t: "num", h: "默认 90%" },
+              { k: "tg_load_cooldown_minutes", l: "高负载告警冷却（分钟）", t: "num", h: "默认 30 分钟（避免持续高负载刷屏）" },
+              { k: "tg_notify_expire_enabled", l: "VPS 到期提醒", t: "bool" },
+              { k: "tg_expire_days", l: "到期提前提醒（天）", t: "num", h: "默认 3 天（每 24 小时最多提醒一次）" },
+              {
+                k: "tg_auto_renew_enabled",
+                l: "自动续费（已过期但探针在线）",
+                t: "bool",
+                h: "开启后，若节点已过期但仍在线上报，则自动按该节点的计费周期（billing_cycle 天数）顺延一个周期。",
+              },
+            ],
+          },
         ];
         var h = '<div class="card"><h3>站点设置</h3><form id="settingsForm">';
         for (var si = 0; si < sections.length; si++) {
