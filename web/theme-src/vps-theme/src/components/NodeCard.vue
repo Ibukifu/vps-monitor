@@ -12,7 +12,8 @@ import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, 
 import { getDiskPercentage, getMemoryPercentage, getTrafficUsed, getTrafficUsedPercentage, hasTrafficLimit } from '@/utils/nodeMetricsHelper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
-
+import { formatPriceWithCycle, getDaysUntilExpired, getExpireStatus } from '@/utils/tagHelper'
+  
 const props = withDefaults(defineProps<{
   node: NodeData
   reduceMotion?: boolean
@@ -77,6 +78,33 @@ const uptimeDaysText = computed(() => {
   return appStore.lang === 'zh-CN' ? `在线 ${days} 天` : `${days} days online`
 })
 
+const expireTagText = computed(() => {
+  if (!props.node.expired_at || String(props.node.expired_at).startsWith('0001-01-01'))
+    return ''
+  const status = getExpireStatus(props.node.expired_at)
+  const days = getDaysUntilExpired(props.node.expired_at)
+  if (status === 'expired')
+    return appStore.lang === 'zh-CN' ? '已过期' : 'Expired'
+  if (status === 'long_term')
+    return appStore.lang === 'zh-CN' ? '长期' : 'Long-term'
+  return appStore.lang === 'zh-CN' ? `剩余 ${days} 天` : `${days}d left`
+})
+
+const expireTagClass = computed(() => {
+  const status = getExpireStatus(props.node.expired_at)
+  if (status === 'expired')
+    return 'bg-red-500/15 text-red-500'
+  const days = getDaysUntilExpired(props.node.expired_at)
+  if (days <= 3)
+    return 'bg-orange-500/15 text-orange-500'
+  return 'bg-blue-500/10 text-blue-400'
+})
+
+const priceTagText = computed(() => {
+  if (!props.node.price || props.node.price <= 0)
+    return ''
+  return formatPriceWithCycle(props.node.price, props.node.billing_cycle, props.node.currency, appStore.lang)
+})
 function getRegionAltText(region: string): string {
   return getRegionDisplayName(region) || getRegionCode(region)
 }
@@ -151,10 +179,22 @@ function activateCard() {
     </template>
 
     <template #default>
-      <div class="flex flex-col relative" :class="nodeCardContentClass">
         <div class="relative z-20 flex items-center gap-1.5 -mt-1 h-[19px] overflow-hidden">
           <span class="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-slate-500/10 text-muted-foreground leading-tight">
             {{ uptimeDaysText }}
+          </span>
+          <span
+            v-if="expireTagText"
+            class="shrink-0 text-[11px] px-2 py-0.5 rounded-full leading-tight"
+            :class="expireTagClass"
+          >
+            {{ expireTagText }}
+          </span>
+          <span
+            v-if="priceTagText"
+            class="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-slate-500/10 text-muted-foreground leading-tight"
+          >
+            {{ priceTagText }}
           </span>
         </div>
 
