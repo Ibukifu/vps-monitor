@@ -68,6 +68,7 @@ const (
 	TelegramBotTokenKey         = "tg_bot_token"
 	TelegramChatIDKey           = "tg_chat_id"
 	TelegramRelayClientUUIDKey  = "tg_relay_client_uuid"
+	TelegramTimezoneKey             = "tg_timezone"
 	TelegramNotifyOfflineEnabledKey = "tg_notify_offline_enabled"
 	TelegramOfflineMinutesKey       = "tg_offline_minutes"
 	TelegramNotifyOnlineEnabledKey  = "tg_notify_online_enabled"
