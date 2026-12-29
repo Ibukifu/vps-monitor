@@ -13,7 +13,7 @@ import { getDiskPercentage, getMemoryPercentage, getTrafficUsed, getTrafficUsedP
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
 import { formatPriceWithCycle, getDaysUntilExpired, getExpireStatus } from '@/utils/tagHelper'
-
+  
 const props = withDefaults(defineProps<{
   node: NodeData
   reduceMotion?: boolean
@@ -77,7 +77,7 @@ const uptimeDaysText = computed(() => {
   const days = getUptimeDays(props.node.uptime)
   return appStore.lang === 'zh-CN' ? `在线 ${days} 天` : `${days} days online`
 })
-
+  
 const expireTagText = computed(() => {
   if (!props.node.expired_at || String(props.node.expired_at).startsWith('0001-01-01'))
     return ''
@@ -105,7 +105,6 @@ const priceTagText = computed(() => {
     return ''
   return formatPriceWithCycle(props.node.price, props.node.billing_cycle, props.node.currency, appStore.lang)
 })
-
 function getRegionAltText(region: string): string {
   return getRegionDisplayName(region) || getRegionCode(region)
 }
@@ -215,8 +214,8 @@ function activateCard() {
               <span class="tabular-nums font-medium">{{ memPercentage.toFixed(1) }}%</span>
             </div>
             <ProgressThin :percentage="memPercentage" :status="memStatus" :height="4" />
-            <div class="text-[11px] text-muted-foreground tabular-nums text-right leading-tight">
-              {{ formatBytes(props.node.ram) }} / {{ formatBytes(props.node.mem_total) }}
+            <div class="text-[11px] text-muted-foreground truncate">
+              {{ formatBytes(props.node.ram ?? 0) }} / {{ formatBytes(props.node.mem_total ?? 0) }}
             </div>
           </div>
 
@@ -226,8 +225,8 @@ function activateCard() {
               <span class="tabular-nums font-medium">{{ diskPercentage.toFixed(1) }}%</span>
             </div>
             <ProgressThin :percentage="diskPercentage" :status="diskStatus" :height="4" />
-            <div class="text-[11px] text-muted-foreground tabular-nums text-right leading-tight">
-              {{ formatBytes(props.node.disk) }} / {{ formatBytes(props.node.disk_total) }}
+            <div class="text-[11px] text-muted-foreground truncate">
+              {{ formatBytes(props.node.disk ?? 0) }} / {{ formatBytes(props.node.disk_total ?? 0) }}
             </div>
           </div>
 
@@ -238,60 +237,82 @@ function activateCard() {
                 {{ hasTrafficLimit(props.node) ? `${trafficUsedPercentage.toFixed(1)}%` : '∞' }}
               </span>
             </div>
-            <ProgressThin :percentage="hasTrafficLimit(props.node) ? trafficUsedPercentage : 0" :status="trafficStatus" :height="4" />
-            <div class="text-[11px] text-muted-foreground tabular-nums text-right leading-tight">
-              {{ formatBytes(trafficUsed) }} / {{ hasTrafficLimit(props.node) ? formatBytes(props.node.traffic_limit) : '∞' }}
+            <ProgressThin :percentage="trafficUsedPercentage" :status="trafficStatus" :height="4" />
+            <div class="text-[11px] truncate" :class="trafficUsedPercentage >= 95 ? 'text-red-500' : 'text-muted-foreground'">
+              {{ (trafficUsed / 1073741824).toFixed(2) }} GB
+              <template v-if="hasTrafficLimit(props.node)">
+                / {{ (props.node.traffic_limit / 1073741824).toFixed(2) }} GB
+              </template>
+              <template v-else>
+                / ∞
+              </template>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
-          <div class="flex flex-col gap-1 bg-slate-500/5 rounded-lg" :class="nodeCardMetricBoxClass">
-            <div class="flex items-center gap-1 text-[11px] tabular-nums">
-              <Icon icon="tabler:chevron-up" class="size-3 text-green-500 shrink-0" />
-              <span class="text-green-600 dark:text-green-400 truncate">{{ formatBytesPerSecond(props.node.net_out) }}</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          <div class="flex flex-col gap-0.5 rounded-lg bg-slate-500/5 min-w-0 overflow-hidden" :class="nodeCardMetricBoxClass">
+            <div class="text-[11px] text-green-600 flex items-center gap-1">
+              <Icon icon="tabler:chevron-up" width="11" height="11" />
+              <span class="truncate min-w-0 overflow-hidden">{{ formatBytesPerSecond(props.node.net_out ?? 0) }}</span>
             </div>
-            <div class="flex items-center gap-1 text-[11px] tabular-nums">
-              <Icon icon="tabler:chevron-down" class="size-3 text-blue-500 shrink-0" />
-              <span class="text-blue-600 dark:text-blue-400 truncate">{{ formatBytesPerSecond(props.node.net_in) }}</span>
+            <div class="text-[11px] text-blue-600 flex items-center gap-1">
+              <Icon icon="tabler:chevron-down" width="11" height="11" />
+              <span class="truncate min-w-0 overflow-hidden">{{ formatBytesPerSecond(props.node.net_in ?? 0) }}</span>
             </div>
           </div>
 
-          <div class="flex flex-col gap-1 bg-slate-500/5 rounded-lg" :class="nodeCardMetricBoxClass">
-            <div class="flex items-center gap-1 text-[11px] tabular-nums">
-              <Icon icon="tabler:upload" class="size-3 text-muted-foreground shrink-0" />
-              <span class="text-muted-foreground truncate">{{ formatBytes(props.node.net_total_up) }}</span>
+          <div class="flex flex-col gap-0.5 rounded-lg bg-slate-500/5 min-w-0 overflow-hidden" :class="nodeCardMetricBoxClass">
+            <div class="text-[11px] text-muted-foreground flex items-center gap-1">
+              <Icon icon="tabler:upload" width="11" height="11" />
+              <span class="truncate min-w-0 overflow-hidden">{{ formatBytes(props.node.net_total_up ?? 0) }}</span>
             </div>
-            <div class="flex items-center gap-1 text-[11px] tabular-nums">
-              <Icon icon="tabler:download" class="size-3 text-muted-foreground shrink-0" />
-              <span class="text-muted-foreground truncate">{{ formatBytes(props.node.net_total_down) }}</span>
+            <div class="text-[11px] text-muted-foreground flex items-center gap-1">
+              <Icon icon="tabler:download" width="11" height="11" />
+              <span class="truncate min-w-0 overflow-hidden">{{ formatBytes(props.node.net_total_down ?? 0) }}</span>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-x-3 gap-y-1 pt-2 border-t border-slate-500/10" @click.stop="emit('pingClick')">
-          <div v-for="metric in (['latency', 'loss'] as const)" :key="metric" class="flex flex-col gap-1 min-w-0">
-            <div class="flex items-center justify-between text-[11px] text-muted-foreground mb-0.5">
-              <span>{{ metric === 'latency' ? '延迟' : '丢包' }}</span>
-              <span class="truncate">{{ taskSummary() }}</span>
+        <div class="grid grid-cols-2 gap-4">
+          <div
+            v-for="metric in (['latency', 'loss'] as const)"
+            :key="metric"
+            class="group/panel relative flex flex-col gap-2 min-w-0 overflow-hidden"
+            :class="!props.node.online ? 'blur-xs opacity-50' : ''"
+            :title="metric === 'latency' ? '各 Ping 任务延迟' : '各 Ping 任务丢包'"
+            @click.stop="emit('pingClick')"
+          >
+            <div class="flex items-center justify-between px-0.5 text-xs leading-none">
+              <span class="text-muted-foreground">{{ metric === 'latency' ? '延迟' : '丢包' }}</span>
+              <span class="text-muted-foreground">{{ taskSummary() }}</span>
             </div>
-            <div v-for="row in taskRows" :key="`${metric}-${row.id}`" class="flex flex-col gap-0.5 min-w-0">
-              <div class="flex items-center justify-between text-[11px] gap-1 min-w-0">
-                <div class="flex items-center gap-1 min-w-0">
-                  <span class="size-1.5 rounded-full shrink-0" :class="row.dotClass" />
-                  <span class="truncate text-muted-foreground">{{ row.label }}</span>
+            <div class="flex flex-col gap-2.5">
+              <div v-for="row in taskRows" :key="`${metric}-${row.id}`" class="flex flex-col gap-1 min-w-0 px-0.5">
+                <div class="flex items-center justify-between gap-1 text-xs leading-none">
+                  <span class="flex items-center gap-1 min-w-0 overflow-hidden">
+                    <span class="block shrink-0 rounded-full size-2" :style="{ backgroundColor: row.color }" />
+                    <span class="truncate min-w-0">{{ row.name }}</span>
+                  </span>
+                  <span class="font-semibold tabular-nums shrink-0">{{ displayFor(row, metric) }}</span>
                 </div>
-                <span class="tabular-nums font-medium shrink-0">{{ displayFor(row, metric) }}</span>
-              </div>
-              <div class="flex items-center gap-[2px] h-2">
-                <DataTooltip
-                  v-for="(bar, idx) in barsFor(row, metric)"
-                  :key="idx"
-                  :content="bar.tooltip"
-                  class="flex-1 h-full"
+                <div
+                  class="grid items-end gap-[1px] opacity-80 group-hover/panel:opacity-100"
+                  :style="{ height: '9px', gridTemplateColumns: `repeat(${barsFor(row, metric).length}, minmax(0, 1fr))` }"
                 >
-                  <span class="block w-full h-full rounded-[1px]" :class="bar.className" />
-                </DataTooltip>
+                  <DataTooltip
+                    v-for="bar in barsFor(row, metric)"
+                    :key="bar.key"
+                    placement="top"
+                    :content="bar.tooltip"
+                    class="h-full w-full"
+                  >
+                    <span
+                      class="block h-full w-full rounded-[1px] transition-transform duration-150 group-hover/data-tooltip:scale-y-160 group-hover/panel:opacity-60 group-hover/data-tooltip:!opacity-100"
+                      :class="bar.className"
+                    />
+                  </DataTooltip>
+                </div>
               </div>
             </div>
           </div>
@@ -299,14 +320,23 @@ function activateCard() {
 
         <div
           v-if="!props.node.online"
-          class="absolute inset-0 bg-background/60 backdrop-blur-[2px] rounded-xl flex items-center justify-center z-10"
+          class="absolute inset-0 flex flex-col items-center justify-center z-10 rounded-xl bg-white/20 dark:bg-black/20 backdrop-blur-[2px]"
         >
-          <div class="flex flex-col items-center gap-1 px-4 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
-            <span class="text-sm font-medium text-red-500">已离线</span>
-            <span v-if="offlineTime" class="text-[11px] text-muted-foreground">{{ offlineTime }}</span>
+          <div class="text-sm font-semibold text-destructive">
+            离线
+          </div>
+          <div class="text-[11px] text-muted-foreground mt-1">
+            {{ offlineTime }}
           </div>
         </div>
       </div>
     </template>
   </CardX>
 </template>
+
+<style scoped>
+.node-card {
+  position: relative;
+  overflow: hidden;
+}
+</style>
