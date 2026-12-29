@@ -4,14 +4,15 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sync"
+	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/monitor-monitor/monitor/database/accounts"
 	"github.com/monitor-monitor/monitor/database/auditlog"
 	"github.com/monitor-monitor/monitor/pkg/config"
 	"github.com/monitor-monitor/monitor/utils"
 	"github.com/monitor-monitor/monitor/web/api"
-
-	"github.com/gin-gonic/gin"
 )
 
 type LoginRequest struct {
@@ -20,7 +21,43 @@ type LoginRequest struct {
 	TwoFa    string `json:"2fa_code"`
 }
 
-const sessionCookieMaxAge = 2592000
+const (
+	sessionCookieMaxAge     = 2592000
+	maxLoginAttemptsPerHour = 10
+	loginAttemptWindow      = time.Hour
+)
+
+var (
+	loginAttemptsMu sync.Mutex
+	loginAttempts   = make(map[string][]time.Time)
+)
+
+func allowLoginAttempt(ip string) bool {
+	now := time.Now()
+	cutoff := now.Add(-loginAttemptWindow)
+
+	loginAttemptsMu.Lock()
+	defer loginAttemptsMu.Unlock()
+
+	var recent []time.Time
+	for _, t := range loginAttempts[ip] {
+		if t.After(cutoff) {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) >= maxLoginAttemptsPerHour {
+		loginAttempts[ip] = recent
+		return false
+	}
+	loginAttempts[ip] = append(recent, now)
+	return true
+}
+
+func clearLoginAttempts(ip string) {
+	loginAttemptsMu.Lock()
+	delete(loginAttempts, ip)
+	loginAttemptsMu.Unlock()
+}
 
 func setSessionCookie(c *gin.Context, value string, maxAge int) {
 	http.SetCookie(c.Writer, &http.Cookie{
@@ -38,6 +75,11 @@ func Login(c *gin.Context) {
 	DisablePasswordLogin, _ := config.GetAs[bool](config.DisablePasswordLoginKey, false)
 	if DisablePasswordLogin {
 		api.RespondError(c, http.StatusForbidden, "Password login is disabled")
+		return
+	}
+	clientIP := c.ClientIP()
+	if !allowLoginAttempt(clientIP) {
+		api.RespondError(c, http.StatusTooManyRequests, "登录尝试过于频繁，请 1 小时后再试")
 		return
 	}
 
@@ -81,9 +123,11 @@ func Login(c *gin.Context) {
 		return
 	}
 	setSessionCookie(c, session, sessionCookieMaxAge)
+	clearLoginAttempts(clientIP)
 	auditlog.Log(c.ClientIP(), uuid, "logged in (password)", "login")
 	api.RespondSuccess(c, gin.H{"set-cookie": gin.H{"session_token": session}})
 }
+
 func Logout(c *gin.Context) {
 	session, _ := c.Cookie("session_token")
 	accounts.DeleteSession(session)
