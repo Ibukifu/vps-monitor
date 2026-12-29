@@ -139,7 +139,6 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		"custom_body",
 		"oauth_enable",
 		"oauth_provider",
-		"disable_password_login",
 		"cors_enabled",
 		"cors_allow_origins",
 		"cors_origin_check_enabled",
