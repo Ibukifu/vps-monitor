@@ -6,8 +6,8 @@
 
 | 项目 | 本地路径 | GitHub |
 |------|----------|--------|
-| 中心主机 | `~/Desktop/VPS-Monitor-Complete/` | `QiuXiaoye1112/vps-monitor` |
-| Agent | `~/Desktop/monitor-agent/` | `QiuXiaoye1112/monitor-agent` |
+| 中心主机 | `~/Desktop/VPS-Monitor-Complete/` | `ibukifu/vps-monitor` |
+| Agent | `~/Desktop/monitor-agent/` | `ibukifu/monitor-agent` |
 
 ## 部署中心主机
 
@@ -17,7 +17,7 @@
 
 ```bash
 mkdir -p /opt/monitor
-curl -fsSL https://github.com/QiuXiaoye1112/vps-monitor/releases/latest/download/vps-monitor-linux-amd64 -o /opt/monitor/vps-monitor
+curl -fsSL https://github.com/ibukifu/vps-monitor/releases/latest/download/vps-monitor-linux-amd64 -o /opt/monitor/vps-monitor
 chmod +x /opt/monitor/vps-monitor
 ```
 
@@ -72,7 +72,7 @@ iptables -I INPUT -p tcp --dport 25774 -j ACCEPT
 
 ## Agent 部署
 
-Agent 项目: [QiuXiaoye1112/monitor-agent](https://github.com/QiuXiaoye1112/monitor-agent)
+Agent 项目: [ibukifu/monitor-agent](https://github.com/ibukifu/monitor-agent)
 
 在后台节点管理页面点击"安装"按钮生成安装命令，复制到被控服务器执行即可。
 
