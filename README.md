@@ -17,7 +17,7 @@
 
 ```bash
 mkdir -p /opt/monitor
-curl -fsSL https://github.com/ibukifu/vps-monitor/releases/latest/download/vps-monitor-linux-amd64 -o /opt/monitor/vps-monitor
+curl -fsSL https://github.com/ibukifu/vps-monitor/releases/latest/download/monitor-linux-amd64 -o /opt/monitor/vps-monitor
 chmod +x /opt/monitor/vps-monitor
 ```
 
@@ -84,5 +84,5 @@ go build -o vps-monitor-complete .
 ./vps-monitor-complete server -l 0.0.0.0:25774
 
 # 交叉编译 Linux 版本
-CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-musl" go build -o vps-monitor-linux-amd64 .
+CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-musl" go build -o monitor-linux-amd64 .
 ```
