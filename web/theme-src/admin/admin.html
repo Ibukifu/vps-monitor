@@ -1452,6 +1452,7 @@
           h +=
             '<tr><td class="ping-name">' +
             E(t.name) +
+            (t.default_on ? ' <span class="badge badge-green" style="font-size:10px;padding:1px 5px;vertical-align:middle">默认</span>' : '') +
             '</td><td class="ping-target" title="' +
             E(t.target) +
             '">' +
@@ -1731,6 +1732,7 @@
         var defaults = {
           dataUpdateInterval: 1,
           nodeCardSize: "compact",
+          cardPingCount: 3,
           stopEarth:false,
           earthRenderer:"cobe",
           hideEarth:false,
@@ -1752,6 +1754,7 @@
                 t: "select",
                 o: ["compact", "comfortable", "large"],
               },
+              { k: "cardPingCount", l: "卡片显示 Ping 数量（默认 3）", t: "num" },
             ],
           },
           {
@@ -2522,10 +2525,14 @@
             '>TCP</option><option value="http" ' +
             (t.type === "http" ? "selected" : "") +
             ">HTTP</option></select></div></div>" +
-            '<div class="form-group"><label>间隔(秒)</label><input name="interval" type="number" value="' +
+            '<div class="modal-grid"><div class="form-group"><label>间隔(秒)</label><input name="interval" type="number" value="' +
             (t.interval || 60) +
-            '" required></div>' +
-            '<p class="text-xs text-muted mb-2">作用节点与显示顺序请在节点列表的“编辑节点”中设置。</p>' +
+            '" required></div><div class="form-group"><label>新节点默认开启</label><select name="default_on"><option value="false" ' +
+            (!t.default_on ? "selected" : "") +
+            '>关闭</option><option value="true" ' +
+            (t.default_on ? "selected" : "") +
+            '>开启</option></select></div></div>' +
+            '<p class="text-xs text-muted mb-2">开启后，新添加或自动注册的节点会自动启用此任务；已有节点请在“编辑节点”中单独修改。</p>' +
             '<button class="btn btn-primary w-full mt-2" type="submit">保存</button></form>',
         );
         document.getElementById("epf" + mid).onsubmit = async function (e) {
@@ -2540,7 +2547,7 @@
                 type: f.get("type"),
                 interval: parseInt(f.get("interval")),
                 clients: t.clients || [],
-                default_on: false,
+                default_on: f.get("default_on") === "true",
               },
             ],
           });
@@ -2813,8 +2820,8 @@
                 id +
                 '"><div class="form-group"><label>名称</label><input name="name" required></div>' +
                 '<div class="modal-grid"><div class="form-group"><label>目标 IP/域名</label><input name="target" required></div><div class="form-group"><label>类型</label><select name="type"><option value="icmp">ICMP</option><option value="tcp">TCP</option><option value="http">HTTP</option></select></div></div>' +
-                '<div class="form-group"><label>间隔(秒)</label><input name="interval" type="number" value="60" required></div>' +
-                '<p class="text-xs text-muted mb-2">创建后请在节点列表的“编辑节点”中选择作用节点并排序。</p>' +
+                '<div class="modal-grid"><div class="form-group"><label>间隔(秒)</label><input name="interval" type="number" value="60" required></div><div class="form-group"><label>新节点默认开启</label><select name="default_on"><option value="false">关闭</option><option value="true">开启</option></select></div></div>' +
+                '<p class="text-xs text-muted mb-2">开启后，新添加或自动注册的节点会自动启用此任务；已有节点请在“编辑节点”中单独修改。</p>' +
                 '<button class="btn btn-primary w-full mt-2" type="submit">创建</button></form>',
             );
             _d.getElementById("apf" + id).onsubmit = async function (e) {
@@ -2826,7 +2833,7 @@
                 type: f.get("type"),
                 interval: parseInt(f.get("interval")),
                 clients: [],
-                default_on: false,
+                default_on: f.get("default_on") === "true",
               });
               closeModal(id);
               toast("已创建");
