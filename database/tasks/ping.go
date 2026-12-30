@@ -228,7 +228,7 @@ func SetClientPingTaskOrder(uuid string, taskIDs []uint) error {
 			}
 			if err := tx.Model(&models.PingTask{}).Where("id = ?", task.Id).Updates(map[string]interface{}{
 				"clients":     updated,
-				"all_clients": false,
+			 // "all_clients": false,
 			}).Error; err != nil {
 				return err
 			}
