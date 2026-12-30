@@ -289,10 +289,47 @@ func createClientWithMachineID(name, group, machineID string) (clientUUID, token
 			}
 			client.Weight = int(minimum.Int64 - 1)
 		}
-		return tx.Create(&client).Error
+
+		// 查找所有已启用且设为「新节点默认开启」的 Ping 任务
+		var defaultTasks []models.PingTask
+		if err := tx.Where("enabled = ? AND all_clients = ?", true, true).
+			Order("weight ASC").Order("id ASC").
+			Find(&defaultTasks).Error; err != nil {
+			return err
+		}
+		defaultOrder := make(models.UintArray, 0, len(defaultTasks))
+		for _, task := range defaultTasks {
+			defaultOrder = append(defaultOrder, task.Id)
+		}
+		client.PingTaskOrder = defaultOrder
+
+		if err := tx.Create(&client).Error; err != nil {
+			return err
+		}
+
+		// 同步把新节点 UUID 写入这些默认任务的 clients 列表
+		for _, task := range defaultTasks {
+			exists := false
+			for _, u := range task.Clients {
+				if u == clientUUID {
+					exists = true
+					break
+				}
+			}
+			if !exists {
+				updated := append(task.Clients, clientUUID)
+				if err := tx.Model(&models.PingTask{}).Where("id = ?", task.Id).Update("clients", updated).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return "", "", err
+	}
+	if err := tasks.ReloadPingSchedule(); err != nil {
+		log.Printf("failed to reload ping schedule after creating client %s: %v", clientUUID, err)
 	}
 	return clientUUID, token, nil
 }
