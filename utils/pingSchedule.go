@@ -93,13 +93,7 @@ func targetPingClientUUIDs(task models.PingTask) []string {
 	if !task.Enabled {
 		return nil
 	}
-	if task.DefaultOn {
-		return agent_runtime.GetAllOnlineUUIDs()
-	}
-	if len(task.Clients) > 0 {
-		return task.Clients
-	}
-	return agent_runtime.GetAllOnlineUUIDs()
+	return task.Clients
 }
 
 // ReloadPingSchedule 加载或重载时间表
