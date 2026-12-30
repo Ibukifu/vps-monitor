@@ -137,11 +137,7 @@ func GetPingTasksByClient(uuid string) []models.PingTask {
 		return nil
 	}
     if len(client.PingTaskOrder) == 0 {
-		var defaultTasks []models.PingTask
-		if err := db.Where("enabled = ? AND all_clients = ?", true, true).Order("weight ASC").Order("id ASC").Find(&defaultTasks).Error; err != nil {
-			return nil
-		}
-		return defaultTasks
+		return []models.PingTask{}
 	}
 	var pingTasks []models.PingTask
 	if err := db.Where("enabled = ? AND id IN ?", true, []uint(client.PingTaskOrder)).Find(&pingTasks).Error; err != nil {
