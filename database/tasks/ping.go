@@ -312,6 +312,12 @@ func UpdatePingTaskOrder(order map[uint]int) error {
 }
 
 func SavePingRecord(record models.PingRecord) error {
+	now := time.Now()
+	recTime := record.Time.ToTime()
+	// 如果节点时间与主控相差超过 1~2 分钟（例如 LXC 时钟漂移），自动矫正为主控时间
+	if recTime.IsZero() || recTime.After(now.Add(1*time.Minute)) || recTime.Before(now.Add(-2*time.Minute)) {
+		record.Time = models.FromTime(now)
+	}
 	db := dbcore.GetDBInstance()
 	return db.Create(&record).Error
 }
