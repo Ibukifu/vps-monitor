@@ -52,7 +52,10 @@ jobs:
           bun run build-only
           rm -rf ../../public/vpsTheme/dist/assets
           cp -r dist/* ../../public/vpsTheme/dist/
-
+          
+      - name: Sync admin.html
+        run: cp web/theme-src/admin/admin.html web/public/vpsTheme/dist/admin.html
+        
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}

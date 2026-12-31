@@ -136,7 +136,7 @@ func GetPingTasksByClient(uuid string) []models.PingTask {
 	if err := db.Select("uuid", "ping_task_order").Where("uuid = ?", uuid).First(&client).Error; err != nil {
 		return nil
 	}
-	if len(client.PingTaskOrder) == 0 {
+    if len(client.PingTaskOrder) == 0 {
 		return []models.PingTask{}
 	}
 	var pingTasks []models.PingTask
@@ -228,7 +228,7 @@ func SetClientPingTaskOrder(uuid string, taskIDs []uint) error {
 			}
 			if err := tx.Model(&models.PingTask{}).Where("id = ?", task.Id).Updates(map[string]interface{}{
 				"clients":     updated,
-				"all_clients": false,
+			 // "all_clients": false,
 			}).Error; err != nil {
 				return err
 			}
@@ -312,6 +312,12 @@ func UpdatePingTaskOrder(order map[uint]int) error {
 }
 
 func SavePingRecord(record models.PingRecord) error {
+	now := time.Now()
+	recTime := record.Time.ToTime()
+	// 如果节点时间与主控相差超过 1~2 分钟（例如 LXC 时钟漂移），自动矫正为主控时间
+	if recTime.IsZero() || recTime.After(now.Add(1*time.Minute)) || recTime.Before(now.Add(-2*time.Minute)) {
+		record.Time = models.FromTime(now)
+	}
 	db := dbcore.GetDBInstance()
 	return db.Create(&record).Error
 }
