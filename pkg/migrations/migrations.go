@@ -457,9 +457,9 @@ func BackfillClientPingTaskOrder(db *gorm.DB) error {
 		// Task execution is now controlled per node by PingTaskOrder. The former
 		// global enabled switch no longer has a UI and must not keep an otherwise
 		// selected task disabled.
-		if err := tx.Model(&models.PingTask{}).Where("enabled = ?", false).Update("enabled", true).Error; err != nil {
-			return fmt.Errorf("enable ping tasks for node-owned scope: %w", err)
-		}
+		// if err := tx.Model(&models.PingTask{}).Where("enabled = ?", false).Update("enabled", true).Error; err != nil {
+		//	return fmt.Errorf("enable ping tasks for node-owned scope: %w", err)
+		// }
 		for i := range pingTasks {
 			pingTasks[i].Enabled = true
 		}
