@@ -45,7 +45,7 @@ func adjustedTrafficTotals(up, down, compensation int64) (int64, int64) {
 }
 
 // pingstats:<uuid>:<enabled-scoped-task-ids>
-var pingStatsCache = cache.New(1*time.Minute, 2*time.Minute)
+var pingStatsCache = cache.New(15*time.Second, 2*time.Minute)
 var monthlyTrafficCache = cache.New(cache.NoExpiration, 10*time.Minute)
 
 type pingStat struct {
