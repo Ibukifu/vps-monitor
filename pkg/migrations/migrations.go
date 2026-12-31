@@ -503,7 +503,7 @@ func BackfillClientPingTaskOrder(db *gorm.DB) error {
 			}
 			if err := tx.Model(&models.PingTask{}).Where("id = ?", task.Id).Updates(map[string]interface{}{
 				"clients":     clients,
-				"all_clients": false,
+				// "all_clients": false,
 			}).Error; err != nil {
 				return fmt.Errorf("normalize ping task %d client scope: %w", task.Id, err)
 			}
