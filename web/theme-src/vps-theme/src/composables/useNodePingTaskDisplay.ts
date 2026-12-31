@@ -40,7 +40,7 @@ interface SharedPingTaskEntry {
   lastFetchedAt: number
 }
 
-const REFRESH_INTERVAL_MS = 5_000
+const REFRESH_INTERVAL_MS = 30_000
 const MAX_BAR_COUNT = 20
 const TASK_COLORS = ['#fb7185', '#60a5fa', '#34d399', '#a78bfa', '#f59e0b', '#22d3ee']
 const sharedEntries = new Map<number, SharedPingTaskEntry>()
